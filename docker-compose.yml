@@ -1,0 +1,63 @@
+﻿version: '3.8'
+
+services:
+  frontend:
+    build: 
+      context: .
+      dockerfile: frontend/Dockerfile
+    ports:
+      - "3000:3000"
+    depends_on:
+      - rabbitmq
+      - backend
+    environment:
+      - VITE_API_URL=http://localhost:5000
+    volumes:
+      - ./frontend:/app
+      - /app/node_modules
+
+  backend:
+    build: ./backend
+    ports:
+      - "5000:5000"
+    depends_on:
+      - rabbitmq
+    environment:
+      - MONGO_URI=mongodb+srv://mateo:mateo@clusterudla01.ppkkfmd.mongodb.net
+      - DB_NAME=bankcoreApp
+      - RABBITMQ_URL=amqp://admin:admin123@rabbitmq:5672
+      - JWT_SECRET=your-super-secret-jwt-key-2024
+      - PORT=5000
+    volumes:
+      - ./backend:/app
+      - /app/node_modules
+
+  transfer-processor:
+    build: ./backend
+    depends_on:
+      - rabbitmq
+      - backend
+    environment:
+      - MONGO_URI=mongodb+srv://mateo:mateo@clusterudla01.ppkkfmd.mongodb.net
+      - DB_NAME=bankcoreApp
+      - RABBITMQ_URL=amqp://admin:admin123@rabbitmq:5672
+      - KONG_URL=https://kong-1104233a0aussmorp.kongcloud.dev/core
+    command: ["node", "src/services/transferProcessor-new.js"]
+    volumes:
+      - ./backend:/app
+      - /app/node_modules
+    restart: always
+
+  rabbitmq:
+    image: rabbitmq:3-management-alpine
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    environment:
+      - RABBITMQ_DEFAULT_USER=admin
+      - RABBITMQ_DEFAULT_PASS=admin123
+    volumes:
+      - rabbitmq_data:/var/lib/rabbitmq
+
+volumes:
+  rabbitmq_data:
